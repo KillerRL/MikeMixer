@@ -6,6 +6,12 @@ Mesa de áudio para separar o som de aplicativos, combinar microfones e enviar c
 
 **[Baixar o instalador experimental](https://github.com/KillerRL/MikeMixer/releases/download/0.1.0-experimental.2/MikeMixer-0.1.0-experimental.2-win-x64-Setup.exe)** · [Notas da versão e SHA-256](https://github.com/KillerRL/MikeMixer/releases/tag/0.1.0-experimental.2)
 
+## Licença e marca
+
+O código próprio do MikeMixer está disponível sob a [licença MIT](LICENSE). O nome **MikeMixer** e o logotipo ficam fora da licença do código. Consulte a [política de uso da marca](MARCA.md) ao distribuir uma versão modificada.
+
+Os componentes de terceiros mantêm suas licenças e avisos originais, incluindo [NAudio](NAudio-LICENSE.txt), [USBIP-Audio](UsbBridge/USBIP-Audio-LICENSE.txt) e o [driver experimental](Driver/LICENSE.md).
+
 ## Instalação experimental
 
 Esta prévia é destinada a testes locais. O modo sem cabos dispensa drivers adicionais. O modo USB usa identificadores de teste compartilhados, pode conflitar com outros protótipos e ainda não está pronto para uso em produção. O driver MikeAudio em `Driver/` é um projeto separado e não é instalado pelo pacote.
