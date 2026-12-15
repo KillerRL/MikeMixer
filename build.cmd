@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not defined CARGO_HOME set "CARGO_HOME=%USERPROFILE%\.cargo"
+set "RUSTFLAGS=%RUSTFLAGS% --remap-path-prefix=%CARGO_HOME%=cargo"
 cargo build --release --locked --manifest-path UsbBridge\Cargo.toml || exit /b 1
 for /f "delims=" %%i in ('"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath') do set "VS=%%i"
 call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
@@ -24,5 +26,5 @@ for /f "delims=" %%v in ('dotnet msbuild MikeMixer.csproj -getProperty:Version')
 if not defined VERSION exit /b 1
 set "STAGE=obj\setup-%VERSION%-%RANDOM%"
 mkdir "%STAGE%" || exit /b 1
-dotnet publish MikeMixer.csproj -c Release -r win-x64 --self-contained true -o "%STAGE%" --source https://api.nuget.org/v3/index.json || exit /b 1
+dotnet publish MikeMixer.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -o "%STAGE%" --source https://api.nuget.org/v3/index.json || exit /b 1
 "%ISCC%" /Qp "/DStage=%STAGE%" "/DAppVersion=%VERSION%" MikeMixer.iss || exit /b 1

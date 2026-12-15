@@ -1,6 +1,14 @@
+<img src="MikeMixer.png" alt="MikeMixer" width="112" align="right">
+
 # MikeMixer para Windows x64
 
-## Versão experimental para testes privados
+Mesa de áudio para separar o som de aplicativos, combinar microfones e enviar cada fonte para alto-falantes, fones, cabos virtuais ou gravações WAV. Inclui cinco entradas, cinco saídas, EQ paramétrico com quatro perfis por canal e modo WASAPI exclusivo.
+
+**[Baixar o instalador experimental](https://github.com/KillerRL/MikeMixer/releases/download/0.1.0-experimental.2/MikeMixer-0.1.0-experimental.2-win-x64-Setup.exe)** · [Notas da versão e SHA-256](https://github.com/KillerRL/MikeMixer/releases/tag/0.1.0-experimental.2)
+
+## Instalação experimental
+
+Esta prévia é destinada a testes locais. O modo sem cabos dispensa drivers adicionais. O modo USB usa identificadores de teste compartilhados, pode conflitar com outros protótipos e ainda não está pronto para uso em produção. O driver MikeAudio em `Driver/` é um projeto separado e não é instalado pelo pacote.
 
 O instalador por usuário inclui o .NET Desktop 8 x64. Escolha a mesa sem cabos ou instale separadamente o [USBIP-Win2 x64](https://github.com/vadimgrn/usbip-win2/releases) para usar os cabos. O instalador não altera drivers. A versão experimental usa identificadores USB de protótipo e não tem assinatura digital.
 
