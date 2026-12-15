@@ -16,7 +16,7 @@ Os componentes de terceiros mantêm suas licenças e avisos originais, incluindo
 
 Esta prévia é destinada a testes locais. O modo sem cabos dispensa drivers adicionais. O modo USB usa identificadores de teste compartilhados, pode conflitar com outros protótipos e ainda não está pronto para uso em produção. O driver MikeAudio em `Driver/` é um projeto separado e não é instalado pelo pacote.
 
-O instalador por usuário inclui o .NET Desktop 8 x64. Escolha a mesa sem cabos ou instale separadamente o [USBIP-Win2 x64](https://github.com/vadimgrn/usbip-win2/releases) para usar os cabos. O instalador não altera drivers. A versão experimental usa identificadores USB de protótipo e não tem assinatura digital.
+O instalador por usuário inclui o .NET Desktop 8 x64. A partir da experimental.3, o instalador completo inclui o [USBIP-Win2 x64 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) sob [licença BSD](USBIP-Win2-LICENSE.txt). Se ausente, o cliente é instalado com autorização de administrador. Reinicie o Windows antes de usar os cabos. O componente é compartilhado e continua instalado se você remover o MikeMixer. Escolha **Somente a mesa** para dispensar o driver. A experimental.2 ainda exige a instalação separada. A versão experimental usa identificadores USB de protótipo e não tem assinatura digital.
 
 Antes de trocar de instalação, desative a inicialização automática pelo menu, encerre a mesa e faça uma cópia de %LOCALAPPDATA%\MikeMixer. As instalações compartilham as configurações. Reative a inicialização na cópia que pretende usar. O desinstalador preserva os perfis.
 

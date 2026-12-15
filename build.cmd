@@ -1,6 +1,11 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist obj mkdir obj
+if /i "%~1"=="setup" (
+  set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"
+  powershell.exe -NoProfile -NonInteractive -File "%~dp0PrepareUsbip.ps1" || exit /b 1
+)
 if not defined CARGO_HOME set "CARGO_HOME=%USERPROFILE%\.cargo"
 set "RUSTFLAGS=%RUSTFLAGS% --remap-path-prefix=%CARGO_HOME%=cargo"
 cargo build --release --locked --manifest-path UsbBridge\Cargo.toml || exit /b 1
