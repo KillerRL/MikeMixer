@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><ApplicationIcon>MikeMixer.ico</ApplicationIcon></PropertyGroup>
+<ItemGroup><EmbeddedResource Include="MikeMixer.ico" LogicalName="MikeMixer.ico" /></ItemGroup>
+<PropertyGroup><Version>0.1.0-experimental.2</Version></PropertyGroup>
+<PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><PlatformTarget>x64</PlatformTarget><Nullable>enable</Nullable></PropertyGroup>
+<ItemGroup><PackageReference Include="NAudio" Version="2.2.1"/></ItemGroup>
+</Project>

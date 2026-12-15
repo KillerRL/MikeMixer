@@ -1,0 +1,7 @@
+[package]
+name = "MikeUsb"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+usbip-audio = { git = "https://github.com/network-audio/usbip-audio", rev = "58032ab0664ffec1d0c178f40a3a69359c21f597" }

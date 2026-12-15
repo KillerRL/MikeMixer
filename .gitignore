@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+*.user
+*.wav
+*.zip
+test.log
+desk.png
+cables.log
+UsbBridge/target/
+latency.log
+usb-error.log
+release/
