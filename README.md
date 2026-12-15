@@ -2,9 +2,11 @@
 
 # MikeMixer para Windows x64
 
-Mesa de áudio para separar o som de aplicativos, combinar microfones e enviar cada fonte para alto-falantes, fones, cabos virtuais ou gravações WAV. Inclui cinco entradas, cinco saídas, EQ paramétrico com quatro perfis por canal e modo WASAPI exclusivo.
+[![Baixar MikeMixer para Windows](download-windows.svg)](https://github.com/KillerRL/MikeMixer/releases/download/0.1.0-experimental.3/MikeMixer-0.1.0-experimental.3-win-x64-Setup.exe)
 
-**[Baixar o instalador experimental](https://github.com/KillerRL/MikeMixer/releases/download/0.1.0-experimental.2/MikeMixer-0.1.0-experimental.2-win-x64-Setup.exe)** · [Notas da versão e SHA-256](https://github.com/KillerRL/MikeMixer/releases/tag/0.1.0-experimental.2)
+**0.1.0-experimental.3** · 89 MB · USBIP-Win2 incluído · [Notas da versão e SHA-256](https://github.com/KillerRL/MikeMixer/releases/tag/0.1.0-experimental.3)
+
+Mesa de áudio para separar o som de aplicativos, combinar microfones e enviar cada fonte para alto-falantes, fones, cabos virtuais ou gravações WAV. Inclui cinco entradas, cinco saídas, EQ paramétrico com quatro perfis por canal e modo WASAPI exclusivo.
 
 ## Licença e marca
 
