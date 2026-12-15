@@ -27,4 +27,6 @@ if not defined VERSION exit /b 1
 set "STAGE=obj\setup-%VERSION%-%RANDOM%"
 mkdir "%STAGE%" || exit /b 1
 dotnet publish MikeMixer.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -o "%STAGE%" --source https://api.nuget.org/v3/index.json || exit /b 1
+rem Read the shipped documents directly and keep accents in the Windows wizard.
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $brand=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:STAGE 'MARCA.md'); $mit=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:STAGE 'LICENSE'); $lines=@(($brand -replace '(?m)^#+ ','' -replace [char]96,'').Trim(),'',('-' * 60),'',$mit.Trim()); Set-Content -LiteralPath (Join-Path $env:STAGE 'Licenca-e-marca.txt') -Value $lines -Encoding UTF8" || exit /b 1
 "%ISCC%" /Qp "/DStage=%STAGE%" "/DAppVersion=%VERSION%" MikeMixer.iss || exit /b 1

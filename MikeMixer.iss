@@ -10,6 +10,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=modern
+InfoBeforeFile={#Stage}\Licenca-e-marca.txt
 OutputDir=release
 OutputBaseFilename=MikeMixer-{#AppVersion}-win-x64-Setup
 Compression=lzma2/fast
@@ -20,6 +21,10 @@ RestartApplications=no
 
 [Languages]
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[Messages]
+ptbr.WizardInfoBefore=Licença MIT e uso da marca
+ptbr.InfoBeforeLabel=Confira a licença do código e os termos de uso do nome e do logotipo do MikeMixer. Uma cópia ficará na pasta de instalação.
 
 [Types]
 Name: "full"; Description: "Mesa com cabos virtuais (requer USBIP-Win2 x64 instalado separadamente)"
