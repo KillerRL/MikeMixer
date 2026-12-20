@@ -5,6 +5,7 @@
 <ItemGroup>
   <None Include="obj/noise/release/mike_noise.dll" Link="mike_noise.dll" CopyToOutputDirectory="PreserveNewest" />
   <None Update="Noise/nnnoiseless-LICENSE.txt" Link="nnnoiseless-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  <None Update="Noise/DeepFilterNet-*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 </ItemGroup>
 <PropertyGroup><ApplicationIcon>MikeMixer.ico</ApplicationIcon></PropertyGroup>
 <ItemGroup><EmbeddedResource Include="MikeMixer.ico" LogicalName="MikeMixer.ico" /></ItemGroup>

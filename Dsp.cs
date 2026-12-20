@@ -22,6 +22,9 @@ public class Channel
     public bool Mono { get; set; }
     public bool NoiseSuppression { get; set; }
     public bool StrongSuppression { get; set; }
+    public bool DeepFilter { get; set; }
+    public int DeepIntensity { get; set; } = 85;
+    internal volatile string? DeepStatus;
     public bool Eq { get; set; } = true;
     public int Routes { get; set; }
     public Band[] Bands { get; set; } = Flat();
@@ -81,18 +84,38 @@ class Processor
     }
     Peak[] filters = new Peak[6];
     VoiceFilter? voice;
+    Task<DeepVoiceFilter>? deep;
+    void Suppress(Span<float> data, Channel c, bool enabled)
+    {
+        if (enabled && c.DeepFilter)
+        {
+            // Build the model away from the capture thread. RNNoise covers startup.
+            deep ??= Task.Run(() => new DeepVoiceFilter());
+            if (deep.IsCompletedSuccessfully && deep.Result.Process(data, c.DeepIntensity))
+            {
+                c.DeepStatus = "Ativo  •  mono  •  +40 ms";
+                voice?.Dispose();
+                voice = null;
+                return;
+            }
+            c.DeepStatus = deep.IsCompleted ? "Falha • usando RNNoise" : "Carregando • RNNoise";
+        }
+        else
+        {
+            c.DeepStatus = null;
+            if (deep?.IsCompletedSuccessfully == true) deep.Result.Dispose();
+            deep = null;
+        }
+        if (enabled) (voice ??= new VoiceFilter()).Process(data, !c.DeepFilter && c.StrongSuppression);
+        else { voice?.Dispose(); voice = null; }
+    }
     float envelope, atten = 1, gateLevel, detectorL, detectorR;
     int holdLeft;
     public volatile float Meter;
     public static float Amp(float db) => Pow(10, db / 20);
     public void Run(Span<float> data, Channel c, bool output = false)
     {
-        if (c.Mute || output || !c.NoiseSuppression)
-        {
-            voice?.Dispose();
-            voice = null;
-        }
-        else (voice ??= new VoiceFilter()).Process(data, c.StrongSuppression);
+        Suppress(data, c, !c.Mute && !output && c.NoiseSuppression);
         if (c.Mute) { data.Clear(); Meter = 0; return; }
         var bands = c.Bands;
         for (int i = 0; i < 6; i++)

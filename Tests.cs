@@ -33,7 +33,26 @@ static class Tests
             float[] bypass = [.25f, -.5f];
             streaming.Run(bypass, speechChannel);
             Check(bypass.SequenceEqual(new float[] { .25f, -.5f }), "RNNoise bypass restores stereo");
+            using (var df = new DeepVoiceFilter())
+            {
+                Check(!df.IsInvalid, "DeepFilterNet embedded model loads");
+                var originalNoise = Enumerable.Range(0, 144000).Select(_ => random.NextSingle() * .04f - .02f)
+                    .SelectMany(v => new[] { v, v }).ToArray();
+                var dry = originalNoise.ToArray();
+                Check(df.Process(dry, 0) && dry.Skip(3840).Zip(originalNoise, (x,y) => Math.Abs(x-y)).Average() < .00001,
+                    "DeepFilterNet 0% preserves voice with 40 ms delay");
+                var wet = originalNoise.ToArray();
+                var timer = Stopwatch.StartNew();
+                bool good = true;
+                for (int i = 0; i < wet.Length; i += 384)
+                    good &= df.Process(wet.AsSpan(i, 384), 100);
+                log.WriteLine($"DeepFilterNet 3 seconds: {timer.ElapsedMilliseconds}ms");
+                Check(good && wet.All(float.IsFinite) && wet.TakeLast(96000).Average(x => Math.Abs(x)) < .005,
+                    "DeepFilterNet 100% attenuates stationary noise");
+            }
             var preset = new MixerPreferences(1, new Scene { Ms = 10 }, true, true, false);
+            preset.Scene.Channels[0].DeepFilter = true;
+            preset.Scene.Channels[0].DeepIntensity = 73;
             preset.Scene.Channels[0].NoiseSuppression = true;
             preset.Scene.Channels[0].Routes = 8;
             preset.Scene.Channels[6].EqProfiles[3] = Channel.Flat();
@@ -58,6 +77,14 @@ static class Tests
                 var b = eq.Open(owner, dst, "B2");
                 Button Find(Form f, string text) => f.Controls.OfType<Button>().Single(x => x.Text == text);
                 Check(a.Visible && b.Visible && !Find(b, "Colar curva").Enabled, "Two EQ editors, empty copy buffer");
+                var selector = a.Controls.OfType<ComboBox>().Single(x => x.AccessibleName == "Supressão de ruído");
+                selector.SelectedIndex = 2;
+                var intensity = a.Controls.OfType<NumericUpDown>().Single(x => x.AccessibleName == "Intensidade (%)");
+                intensity.Value = 75;
+                Check(intensity.Visible && src.DeepFilter && src.NoiseSuppression && src.DeepIntensity == 75, "Select DeepFilterNet");
+                selector.SelectedIndex = 1;
+                Check(!intensity.Visible && !src.DeepFilter && src.NoiseSuppression, "Return to RNNoise");
+                selector.SelectedIndex = 0;
                 var expected = src.Bands.ToArray();
                 Find(a, "Copiar curva").PerformClick();
                 Find(a, "Zerar EQ").PerformClick();

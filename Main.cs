@@ -361,7 +361,7 @@ partial class Desk : DarkForm
         {
             if (c?.Device == null || c.Name == null) throw new InvalidDataException();
             if (c.Device.StartsWith("app:")) c.Device = "";
-            if (!Channel.ValidCurve(c.Bands) || c.EqProfiles is not { Length: 4 } ||
+            if (c.DeepIntensity is < 0 or > 100 || !Channel.ValidCurve(c.Bands) || c.EqProfiles is not { Length: 4 } ||
                 c.EqProfiles.Any(profile => profile != null && !Channel.ValidCurve(profile)) ||
                 c.Gain is < -60 or > 12 || c.Pan is < -100 or > 100 || c.Gate is < -80 or > 0 || c.Comp is < -40 or > 0 ||
                 c.GateDamping is < -100 or > 0 || c.GateSidechain is < 0 or > 4000 ||

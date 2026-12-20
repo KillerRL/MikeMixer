@@ -8,3 +8,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nnnoiseless = { version = "0.5.2", default-features = false }
+deep-filter-rt = "0.2.0"
+ndarray = "0.17"

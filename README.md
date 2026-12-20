@@ -71,6 +71,15 @@ Para reduzir processamento adicional na captura, nas propriedades de entrada de 
 
 **Evite eco.** A captura App copia a árvore do processo. A reprodução original continua. Para ouvir apenas a versão processada, use **Mixer do Windows** para direcionar o áudio original para uma saída sem monitoramento. Selecione seus fones como destino no MikeMixer. Mudo e Solo atuam na cópia. A opção **Som** captura o dispositivo inteiro. Não monitore um microfone em caixas próximas a ele.
 
+## Supressão de ruído no código local
+
+Em **EQ / Dinâmica**, na parte inferior de cada entrada, escolha **Desligada**, **RNNoise** ou **DeepFilterNet 3**. Os dois modelos rodam localmente, em mono. As cenas antigas continuam usando a configuração anterior.
+
+- **RNNoise** acrescenta cerca de 20 ms. O modo forte opcional acrescenta mais 11 ms.
+- **DeepFilterNet 3** acrescenta cerca de 40 ms. Comece em 85% e reduza a intensidade se a voz perder detalhes. A 0%, o sinal continua mono e alinhado ao atraso do modelo. Selecione **Desligada** para remover esse atraso. A 100%, o modelo aplica a redução completa que estima para cada trecho.
+
+O RNNoise cobre o carregamento do DeepFilterNet e assume em caso de falha. Confira o estado ao lado do seletor. Para comparar, mantenha o mesmo ganho, gate e EQ. Os filtros podem preservar falas da TV e de outras pessoas.
+
 ## Perfis de EQ
 
 Cada entrada e saída tem quatro perfis na janela **EQ / Dinâmica**. Ajuste a curva, clique em **Salvar em…** e escolha **1**, **2**, **3** ou **4**. Para substituir uma curva diferente já salva, confirme a troca. Os perfis ficam na sessão e são incluídos ao salvar uma cena.

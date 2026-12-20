@@ -96,7 +96,7 @@ sealed class Effects
             existing.Activate();
             return existing;
         }
-        var win = Window("Processamento • " + name, 650, input ? 736 : 693);
+        var win = Window("Processamento • " + name, 650, input ? 762 : 693);
         win.ShowInTaskbar = false;
         win.Icon = owner.Icon;
         win.Opacity = owner.Opacity;
@@ -213,12 +213,43 @@ sealed class Effects
         L(win, "PERFIS", 22, 57, 63, 32, dim, 9, true);
         if (input)
         {
-            var strong = Toggle(win, "Modo forte", 218, 692, 135, () => c.StrongSuppression,
+            L(win, "SUPRESSÃO DE RUÍDO", 22, 685, 185, 24, mint, 9, true);
+            var model = Combo(win, 22, 714, 185);
+            model.AccessibleName = "Supressão de ruído";
+            model.Items.AddRange(["Desligada", "RNNoise", "DeepFilterNet 3"]);
+            model.SelectedIndex = !c.NoiseSuppression ? 0 : c.DeepFilter ? 2 : 1;
+            var strong = Toggle(win, "Modo forte", 220, 712, 145, () => c.StrongSuppression,
                 enabled => { c.StrongSuppression = enabled; ProfileSaved?.Invoke(); });
-            strong.Enabled = c.NoiseSuppression;
-            Toggle(win, "Supressão de ruído", 22, 692, 187, () => c.NoiseSuppression,
-                enabled => { strong.Enabled = c.NoiseSuppression = enabled; ProfileSaved?.Invoke(); });
-            L(win, "Mono  •  +20 ms ou +31 ms (forte)", 365, 692, 265, 32, dim);
+            var level = L(win, "INTENSIDADE (%)", 220, 685, 150, 24, mint, 9, true);
+            var amount = Put(win, new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 5,
+                Value = c.DeepIntensity, AccessibleName = "Intensidade (%)", BackColor = soft,
+                ForeColor = ink, BorderStyle = BorderStyle.FixedSingle }, 220, 714, 145, 26);
+            amount.ValueChanged += (_, _) => { c.DeepIntensity = (int)amount.Value; ProfileSaved?.Invoke(); };
+            var status = L(win, "", 378, 712, 250, 30, dim);
+            void UpdateStatus() => status.Text = model.SelectedIndex switch
+            {
+                2 => c.DeepStatus ?? "Aguardando áudio",
+                1 => c.StrongSuppression ? "Mono  •  +31 ms" : "Mono  •  +20 ms",
+                _ => "Sem filtro de ruído"
+            };
+            void ShowModel()
+            {
+                strong.Visible = model.SelectedIndex == 1;
+                amount.Visible = level.Visible = model.SelectedIndex == 2;
+                UpdateStatus();
+            }
+            model.SelectedIndexChanged += (_, _) =>
+            {
+                c.DeepFilter = model.SelectedIndex == 2;
+                c.NoiseSuppression = model.SelectedIndex != 0;
+                ShowModel();
+                ProfileSaved?.Invoke();
+            };
+            ShowModel();
+            var poll = new System.Windows.Forms.Timer { Interval = 300 };
+            poll.Tick += (_, _) => UpdateStatus();
+            win.Disposed += (_, _) => poll.Dispose();
+            poll.Start();
         }
         hint = L(win, "", 414, 57, 214, 32, dim);
         save = B(win, "Salvar em…", 296, 57, 108, () =>
