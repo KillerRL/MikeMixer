@@ -21,6 +21,7 @@ public class Channel
     public bool Solo { get; set; }
     public bool Mono { get; set; }
     public bool NoiseSuppression { get; set; }
+    public bool StrongSuppression { get; set; }
     public bool Eq { get; set; } = true;
     public int Routes { get; set; }
     public Band[] Bands { get; set; } = Flat();
@@ -91,7 +92,7 @@ class Processor
             voice?.Dispose();
             voice = null;
         }
-        else (voice ??= new VoiceFilter()).Process(data);
+        else (voice ??= new VoiceFilter()).Process(data, c.StrongSuppression);
         if (c.Mute) { data.Clear(); Meter = 0; return; }
         var bands = c.Bands;
         for (int i = 0; i < 6; i++)

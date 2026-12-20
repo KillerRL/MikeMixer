@@ -21,7 +21,8 @@ sealed class VoiceFilter : SafeHandleZeroOrMinusOneIsInvalid
     protected override bool ReleaseHandle() { noise_free(handle); return true; }
 
     // Carry partial frames across callbacks. RNNoise uses mono PCM16-scale floats.
-    public void Process(Span<float> stereo)
+    BackgroundFilter? background;
+    public void Process(Span<float> stereo, bool strong)
     {
         lowPass1.Apply(stereo);
         lowPass2.Apply(stereo);
@@ -35,5 +36,7 @@ sealed class VoiceFilter : SafeHandleZeroOrMinusOneIsInvalid
                 position = 0;
             }
         }
+        if (strong) (background ??= new BackgroundFilter()).Process(stereo);
+        else background = null;
     }
 }

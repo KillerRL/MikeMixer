@@ -213,9 +213,12 @@ sealed class Effects
         L(win, "PERFIS", 22, 57, 63, 32, dim, 9, true);
         if (input)
         {
+            var strong = Toggle(win, "Modo forte", 218, 692, 135, () => c.StrongSuppression,
+                enabled => { c.StrongSuppression = enabled; ProfileSaved?.Invoke(); });
+            strong.Enabled = c.NoiseSuppression;
             Toggle(win, "Supressão de ruído", 22, 692, 187, () => c.NoiseSuppression,
-                enabled => { c.NoiseSuppression = enabled; ProfileSaved?.Invoke(); });
-            L(win, "Voz em mono  •  RNNoise  •  +20 ms", 223, 692, 400, 32, dim);
+                enabled => { strong.Enabled = c.NoiseSuppression = enabled; ProfileSaved?.Invoke(); });
+            L(win, "Mono  •  +20 ms ou +31 ms (forte)", 365, 692, 265, 32, dim);
         }
         hint = L(win, "", 414, 57, 214, 32, dim);
         save = B(win, "Salvar em…", 296, 57, 108, () =>

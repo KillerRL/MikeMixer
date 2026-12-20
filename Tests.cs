@@ -19,6 +19,16 @@ static class Tests
                 streaming.Run(split.AsSpan(offset, Math.Min(254, split.Length - offset)), speechChannel);
             Check(noise.SequenceEqual(split) && noise.All(float.IsFinite), "RNNoise irregular callbacks");
             Check(noise.Skip(48000).Average(x => Math.Abs(x)) < .002, "RNNoise attenuates stationary noise");
+            speechChannel.StrongSuppression = true;
+            var sustained = Enumerable.Range(0, 288000).Select(i =>
+                .04f * MathF.Sin((i / 2) * 2 * MathF.PI * 210 / 48000)).ToArray();
+            var chunks = sustained.ToArray();
+            var strongStream = new Processor();
+            new Processor().Run(sustained, speechChannel);
+            for (int i = 0; i < chunks.Length; i += 384)
+                strongStream.Run(chunks.AsSpan(i, 384), speechChannel);
+            Check(sustained.SequenceEqual(chunks) && chunks.All(float.IsFinite), "Strong filter callback boundaries");
+            Check(chunks.TakeLast(48000).Average(x => Math.Abs(x)) > .01, "Preserve sustained 210 Hz voice component");
             speechChannel.NoiseSuppression = false;
             float[] bypass = [.25f, -.5f];
             streaming.Run(bypass, speechChannel);
