@@ -155,6 +155,13 @@ partial class Desk : DarkForm
                     ports[d.ID] = key;
                     bool capture = d.DataFlow == DataFlow.Capture;
                     if (!capture && usb != null) render["usb:" + key] = d.ID;
+                    // B2 can instead carry a third playback mix for OBS. The existing
+                    // cable validation prevents using B2 as an output at the same time.
+                    if (!capture && usb == "B2")
+                    {
+                        ports["usb:B2"] = key;
+                        inputs.Add(new("usb:B2", "MikeMixer  /  B2 (retorno)"));
+                    }
                     if (capture == (key == "Main" || key == "Aux"))
                     {
                         var id = usb != null ? "usb:" + key : d.ID;

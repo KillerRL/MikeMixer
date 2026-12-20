@@ -142,6 +142,13 @@ static class Tests
             bool blocked = false;
             try { VirtualAudio.Validate(testScene.Channels, ports); } catch (InvalidOperationException) { blocked = true; }
             Check(blocked && VirtualAudio.Identify("MikeMixer Main Capture (MikeMixer Virtual Audio)") == "Main", "Cable detection and feedback guard");
+            ports["usb:B2"] = "B2";
+            testScene.Channels[0].Device = "usb:B2";
+            VirtualAudio.Validate(testScene.Channels, ports);
+            testScene.Channels[9].Device = "usb:B2";
+            blocked = false;
+            try { VirtualAudio.Validate(testScene.Channels, ports); } catch (InvalidOperationException) { blocked = true; }
+            Check(blocked, "B2 as playback input excludes simultaneous B2 output");
             float[] Tone(int hz, int n = 4800) => Enumerable.Range(0, n).SelectMany(i => new[] { .1f * MathF.Sin(2 * MathF.PI * hz * i / 48000), .1f * MathF.Sin(2 * MathF.PI * hz * i / 48000) }).ToArray();
             var c = new Channel(); c.Bands[1] = new Band(1000, 6, 2);
             var samples = Tone(1000); new Processor().Run(samples, c);
