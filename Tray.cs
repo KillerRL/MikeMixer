@@ -53,8 +53,6 @@ partial class Desk
     readonly NotifyIcon tray = new() { Text = "MikeMixer" };
     readonly ContextMenuStrip menu = new();
     readonly string preferences = Path.Combine(folder, "tray.json");
-    readonly string volumeKeyPreferences = Path.Combine(folder, "volume-keys.json");
-    int headphoneOutput = -1;
     bool closeToTray, exiting;
     void SetupMenu()
     {
@@ -78,28 +76,6 @@ partial class Desk
         var show = Item("Abrir MikeMixer", RestoreDesk);
         var hide = Item("Minimizar para a bandeja", HideDesk);
         Item("Atualizar dispositivos", RefreshDevices);
-        var volumeKeys = new ToolStripMenuItem("Teclas de volume");
-        for (int i = -1; i < 3; i++)
-        {
-            int output = i;
-            var option = new ToolStripMenuItem(i < 0 ? "Padrão do Windows" : $"Controlar {Names[i]} — saída física");
-            option.Click += (_, _) =>
-            {
-                try
-                {
-                    File.WriteAllText(volumeKeyPreferences, JsonSerializer.Serialize(output));
-                    headphoneOutput = output;
-                }
-                catch (IOException e) { MessageBox.Show(e.Message, "MikeMixer"); }
-            };
-            volumeKeys.DropDownItems.Add(option);
-        }
-        volumeKeys.DropDownOpening += (_, _) =>
-        {
-            for (int i = 0; i < volumeKeys.DropDownItems.Count; i++)
-                ((ToolStripMenuItem)volumeKeys.DropDownItems[i]).Checked = headphoneOutput == i - 1;
-        };
-        menu.Items.Add(volumeKeys);
         menu.Items.Add(new ToolStripSeparator());
         Item("Salvar preferências gerais…", ExportPreferences);
         Item("Carregar preferências gerais…", ImportPreferences);
@@ -180,29 +156,7 @@ partial class Desk
         {
             try { BeginInvoke(RestoreDesk); } catch (InvalidOperationException) { }
         }, null, Timeout.Infinite, false);
-        HeadphoneKeys? keys = null;
-        try
-        {
-            try
-            {
-                if (File.Exists(volumeKeyPreferences))
-                    headphoneOutput = Math.Clamp(JsonSerializer.Deserialize<int>(File.ReadAllText(volumeKeyPreferences)), -1, 2);
-            }
-            catch (IOException) { }
-            catch (JsonException) { }
-            try { keys = new HeadphoneKeys(this, GetHeadphoneKeyDevice); }
-            catch (System.ComponentModel.Win32Exception e)
-            { tray.ShowBalloonTip(4000, "Teclas de volume", e.Message, ToolTipIcon.Warning); }
-            Application.Run();
-        }
-        finally { keys?.Dispose(); listener.Unregister(null); }
-    }
-
-    string? GetHeadphoneKeyDevice()
-    {
-        if (headphoneOutput < 0) return null;
-        string device = scene.Channels[headphoneOutput + 5].Device;
-        return device.StartsWith("{0.0.0.") && !ports.ContainsKey(device) &&
-            outputs.Any(choice => choice.Id == device) ? device : null;
+        try { Application.Run(); }
+        finally { listener.Unregister(null); }
     }
 }
