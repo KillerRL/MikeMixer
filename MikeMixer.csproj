@@ -1,4 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+<Target Name="BuildNoise" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+  <Exec Command="cargo build --locked --release --manifest-path Noise/Cargo.toml --target-dir obj/noise" />
+</Target>
+<ItemGroup>
+  <None Include="obj/noise/release/mike_noise.dll" Link="mike_noise.dll" CopyToOutputDirectory="PreserveNewest" />
+  <None Update="Noise/nnnoiseless-LICENSE.txt" Link="nnnoiseless-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
 <PropertyGroup><ApplicationIcon>MikeMixer.ico</ApplicationIcon></PropertyGroup>
 <ItemGroup><EmbeddedResource Include="MikeMixer.ico" LogicalName="MikeMixer.ico" /></ItemGroup>
 <ItemGroup>

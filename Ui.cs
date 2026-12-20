@@ -88,7 +88,7 @@ sealed class Effects
         foreach (var editor in editors.Values.ToArray()) editor.Close();
     }
 
-    public Form Open(Form owner, Channel c, string name)
+    public Form Open(Form owner, Channel c, string name, bool input = false)
     {
         if (editors.TryGetValue(c, out var existing))
         {
@@ -96,7 +96,7 @@ sealed class Effects
             existing.Activate();
             return existing;
         }
-        var win = Window("Processamento • " + name, 650, 693);
+        var win = Window("Processamento • " + name, 650, input ? 736 : 693);
         win.ShowInTaskbar = false;
         win.Icon = owner.Icon;
         win.Opacity = owner.Opacity;
@@ -211,6 +211,12 @@ sealed class Effects
         foreach (Control control in win.Controls)
             if (control.Top >= 62) control.Top += 44;
         L(win, "PERFIS", 22, 57, 63, 32, dim, 9, true);
+        if (input)
+        {
+            Toggle(win, "Supressão de ruído", 22, 692, 187, () => c.NoiseSuppression,
+                enabled => { c.NoiseSuppression = enabled; ProfileSaved?.Invoke(); });
+            L(win, "Voz em mono  •  RNNoise  •  +20 ms", 223, 692, 400, 32, dim);
+        }
         hint = L(win, "", 414, 57, 214, 32, dim);
         save = B(win, "Salvar em…", 296, 57, 108, () =>
         {

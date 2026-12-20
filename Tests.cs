@@ -9,7 +9,22 @@ static class Tests
         void Check(bool ok, string name) { log.WriteLine((ok ? "PASS " : "FAIL ") + name); if (!ok) throw new Exception(name); }
         try
         {
+            var speechChannel = new Channel { NoiseSuppression = true };
+            var random = new Random(13);
+            var noise = Enumerable.Range(0, 96000).Select(_ => random.NextSingle() * .04f - .02f).ToArray();
+            var split = noise.ToArray();
+            new Processor().Run(noise, speechChannel);
+            var streaming = new Processor();
+            for (int offset = 0; offset < split.Length; offset += 254)
+                streaming.Run(split.AsSpan(offset, Math.Min(254, split.Length - offset)), speechChannel);
+            Check(noise.SequenceEqual(split) && noise.All(float.IsFinite), "RNNoise irregular callbacks");
+            Check(noise.Skip(48000).Average(x => Math.Abs(x)) < .002, "RNNoise attenuates stationary noise");
+            speechChannel.NoiseSuppression = false;
+            float[] bypass = [.25f, -.5f];
+            streaming.Run(bypass, speechChannel);
+            Check(bypass.SequenceEqual(new float[] { .25f, -.5f }), "RNNoise bypass restores stereo");
             var preset = new MixerPreferences(1, new Scene { Ms = 10 }, true, true, false);
+            preset.Scene.Channels[0].NoiseSuppression = true;
             preset.Scene.Channels[0].Routes = 8;
             preset.Scene.Channels[6].EqProfiles[3] = Channel.Flat();
             preset.Scene.Channels[6].EqProfiles[3]![0] = new Band(30, 15, 22);
@@ -29,7 +44,7 @@ static class Tests
                 src.Bands[5] = new(14500, 0, .9f, 2);
                 var dst = new Channel { Gate = -24.8f, Gain = -6, Pan = 12, Comp = -9, Routes = 8, Eq = false };
                 var original = System.Text.Json.JsonSerializer.Serialize(dst);
-                var a = eq.Open(owner, src, "Entrada 1");
+                var a = eq.Open(owner, src, "Entrada 1", input: true);
                 var b = eq.Open(owner, dst, "B2");
                 Button Find(Form f, string text) => f.Controls.OfType<Button>().Single(x => x.Text == text);
                 Check(a.Visible && b.Visible && !Find(b, "Colar curva").Enabled, "Two EQ editors, empty copy buffer");

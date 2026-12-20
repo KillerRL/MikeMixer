@@ -272,7 +272,7 @@ partial class Desk : DarkForm
             Toggle(p, "Mudo", 10, 139, 62, () => c.Mute, v => c.Mute = v, red);
             Toggle(p, "Solo", 77, 139, 59, () => c.Solo, v => c.Solo = v, blue);
             Toggle(p, "Mono", 141, 139, 65, () => c.Mono, v => c.Mono = v);
-            B(p, "EQ   /   Dinâmica", 10, 177, 196, () => effects.Open(this, c, "Entrada " + (i + 1)));
+            B(p, "EQ   /   Dinâmica", 10, 177, 196, () => effects.Open(this, c, "Entrada " + (i + 1), input: true));
             for (int k = 0; k < 5; k++)
             {
                 int mask = 1 << k;

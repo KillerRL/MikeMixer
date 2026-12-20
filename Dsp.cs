@@ -20,6 +20,7 @@ public class Channel
     public bool Mute { get; set; }
     public bool Solo { get; set; }
     public bool Mono { get; set; }
+    public bool NoiseSuppression { get; set; }
     public bool Eq { get; set; } = true;
     public int Routes { get; set; }
     public Band[] Bands { get; set; } = Flat();
@@ -78,12 +79,19 @@ class Processor
         }
     }
     Peak[] filters = new Peak[6];
+    VoiceFilter? voice;
     float envelope, atten = 1, gateLevel, detectorL, detectorR;
     int holdLeft;
     public volatile float Meter;
     public static float Amp(float db) => Pow(10, db / 20);
     public void Run(Span<float> data, Channel c, bool output = false)
     {
+        if (c.Mute || output || !c.NoiseSuppression)
+        {
+            voice?.Dispose();
+            voice = null;
+        }
+        else (voice ??= new VoiceFilter()).Process(data);
         if (c.Mute) { data.Clear(); Meter = 0; return; }
         var bands = c.Bands;
         for (int i = 0; i < 6; i++)
