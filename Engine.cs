@@ -12,6 +12,43 @@ sealed class Mixer(Scene scene) : IDisposable
     public static readonly WaveFormat Format = WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
     public readonly Processor[] Dsp = Enumerable.Range(0, 10).Select(_ => new Processor()).ToArray();
     public int Drops, Ready;
+    // Diagnostic for crackles: late callbacks and empty queues, written to audio.log.
+    sealed class Gap
+    {
+        long last;
+        public int Late, Max;
+        public void Tick()
+        {
+            long now = Stopwatch.GetTimestamp();
+            int ms = last == 0 ? 0 : (int)Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
+            last = now;
+            if (ms <= 25) return;
+            Late++; if (ms > Max) Max = ms;
+        }
+    }
+    readonly Gap[] gaps = Enumerable.Range(0, 10).Select(_ => new Gap()).ToArray();
+    System.Threading.Timer? diagnostic;
+    string logged = "";
+    readonly long started = Stopwatch.GetTimestamp();
+    void Log()
+    {
+        var line = string.Join(" ", gaps.Select((g, i) => g.Late == 0 ? "" : $"{(i < 5 ? "in" : "out")}{i % 5}:late={g.Late},max={g.Max}ms").Where(t => t != ""))
+            + " " + string.Join(" ", outputs.Select((o, i) => o == null || o.Starved == 0 ? "" : $"out{i}:empty={o.Starved}").Where(t => t != ""))
+            + $" drops={Drops}";
+        if (line == logged) return;
+        logged = line;
+        // Per bus: drops and frames/s asked by the device versus supplied per source (clock drift shows here).
+        double seconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
+        line += string.Concat(outputs.Select((o, i) => o == null ? "" :
+            $" | bus{i}: drop={o.Dropped} read={o.Taken / 2 / seconds:F0}/s in={o.Rates(seconds)}"));
+        try
+        {
+            File.AppendAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MikeMixer", "audio.log"),
+                $"{DateTime.Now:HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
     readonly StreamSlot?[] slots = new StreamSlot?[10];
     public IReadOnlyDictionary<string,string>? UsbRender { get; set; }
     public int FastOutputs => slots.Count(s => s is { Fast: true, Error: null });
@@ -33,6 +70,16 @@ sealed class Mixer(Scene scene) : IDisposable
     public bool Recording => slots.Any(s => s?.Key == "wav" && s.Error == null);
     readonly Output?[] outputs = new Output?[5];
     readonly MMDeviceEnumerator devices = new();
+    // NAudio's WASAPI threads run at normal priority; register them with MMCSS once.
+    [DllImport("avrt.dll", CharSet = CharSet.Unicode)] static extern IntPtr AvSetMmThreadCharacteristics(string task, ref int index);
+    [ThreadStatic] static bool boosted;
+    static void Boost()
+    {
+        if (boosted) return;
+        boosted = true;
+        int index = 0;
+        AvSetMmThreadCharacteristics("Pro Audio", ref index); // Windows releases it when the thread ends
+    }
     delegate void Push(IntPtr data, int count);
     [DllImport("MikeLoop.dll")] static extern int CaptureApp(int pid, IntPtr stop, Push push, int ms);
 
@@ -134,7 +181,7 @@ sealed class Mixer(Scene scene) : IDisposable
             var device = slot.Keep(Resolve(key, key.StartsWith("usb:") ? DataFlow.Render : DataFlow.Capture));
             WasapiCapture cap = slot.Keep(device.DataFlow == DataFlow.Render ? (WasapiCapture)new MonitorCapture(device, slot.Ms) : new WasapiCapture(device, true, slot.Ms));
             cap.WaveFormat = Format;
-            cap.DataAvailable += (_, e) => Feed(i, MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, e.BytesRecorded)));
+            cap.DataAvailable += (_, e) => { Boost(); gaps[i].Tick(); Feed(i, MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, e.BytesRecorded))); };
             cap.RecordingStopped += (_, e) => { if (!slot.Closing) slot.Error = e.Exception?.Message ?? "Entrada desconectada"; };
             cap.StartRecording();
         }
@@ -213,6 +260,7 @@ sealed class Mixer(Scene scene) : IDisposable
 
     public void Apply(string? directory, bool retry = false, bool strict = false)
     {
+        diagnostic ??= new(_ => Log(), null, 1000, 1000);
         var channels = scene.Channels;
         foreach (var dest in channels.Skip(5))
             if (dest.Device != "" && channels.Take(5).Any(c => c.Device == dest.Device))
@@ -247,6 +295,7 @@ sealed class Mixer(Scene scene) : IDisposable
     }
     public void Dispose()
     {
+        diagnostic?.Dispose();
         for (int i = 0; i < 10; i++) CloseSlot(i);
         devices.Dispose();
     }
@@ -256,13 +305,17 @@ sealed class Mixer(Scene scene) : IDisposable
         readonly QueueSamples[] queues = Enumerable.Range(0, 5).Select(_ => new QueueSamples()).ToArray();
         public volatile bool LowLatency;
         public int Dropped;
+        public int Starved => queues.Sum(q => q.Starved);
+        public long Taken;
+        public string Rates(double seconds) => string.Join(",", queues.Select((q, i) => q.Written == 0 ? "" : $"{i}:{q.Written / 2 / seconds:F0}").Where(t => t != ""));
         public int PeakSamples => queues.Max(q => q.Peak);
         public void Clear(int source) => queues[source].Clear();
         public void Send(int source, ReadOnlySpan<float> data)
         {
             // 96 interleaved samples per ms. The third packet is headroom
             // for scheduling jitter, not a prebuffer. Fast readers start at 3 ms.
-            int limit = LowLatency ? 2880 : Math.Max(2880, cfg.Ms * 192);
+            // Shared readers need room for their first big read plus the 20 ms cushion.
+            int limit = LowLatency ? 2880 : Math.Max(2880, cfg.Ms * 192) + 1920;
             if (queues[source].Write(data, Math.Max(data.Length, limit)))
             {
                 Interlocked.Increment(ref Dropped);
@@ -271,6 +324,9 @@ sealed class Mixer(Scene scene) : IDisposable
         }
         public int Read(float[] buffer, int offset, int count)
         {
+            Boost();
+            engine.gaps[index + 5].Tick();
+            Taken += count;
             var s = buffer.AsSpan(offset, count); s.Clear();
             foreach (var q in queues) q.Add(s, LowLatency);
             engine.Dsp[index + 5].Run(s, cfg.Channels[index + 5], true);
@@ -287,12 +343,16 @@ sealed class Mixer(Scene scene) : IDisposable
         readonly float[] buf = new float[32768];
         int read, size;
         public volatile int Peak;
+        public volatile int Starved;
+        public long Written;
+        double level, carry;
         bool primed;
-        public void Clear() { lock (buf) { size = read = 0; primed = false; } }
+        public void Clear() { lock (buf) { size = read = 0; primed = false; level = carry = 0; } }
         public bool Write(ReadOnlySpan<float> src, int limit)
         {
             lock (buf)
             {
+                Written += src.Length;
                 limit = Math.Min(buf.Length, limit);
                 int excess = Math.Max(0, size + src.Length - limit);
                 int trim = Math.Min(size, excess);
@@ -310,7 +370,7 @@ sealed class Mixer(Scene scene) : IDisposable
         {
             lock (buf)
             {
-                if (size == 0) { primed = false; return; }
+                if (size == 0) { if (primed) Starved++; primed = false; return; }
                 // Reserve just one callback on the first short packet so a
                 // 10 ms source can safely feed the 3 ms render clock.
                 if (fast && !primed && dst.Length == 288 && size <= 960)
@@ -318,6 +378,9 @@ sealed class Mixer(Scene scene) : IDisposable
                     primed = true;
                     return;
                 }
+                // Source and output run on different clocks: keep 20 ms in reserve
+                // so a late capture packet does not leave a hole (crackle).
+                if (!fast && !primed && size < dst.Length + 1920) return;
                 primed = true;
                 // A stalled Bluetooth callback can leave a permanent backlog.
                 // Above a 10 ms source packet + 5 ms margin, catch up by one
@@ -335,7 +398,32 @@ sealed class Mixer(Scene scene) : IDisposable
                     read = (read + 290) & 32767;
                     return;
                 }
+                if (!fast)
+                {
+                    // Source and device clocks differ, so the queue slowly fills or drains. Play up to
+                    // 0.2% faster or slower (10 ms deadband) instead of cutting a chunk, which crackles.
+                    level += (size - dst.Length - 1920 - level) * .005;
+                    double error = Math.Sign(level) * Math.Max(0, Math.Abs(level) - 960);
+                    carry += dst.Length / 2 * Math.Clamp(error / 480000, -.002, .002);
+                    int extra = (int)carry, frames = dst.Length / 2, take = frames + extra;
+                    carry -= extra;
+                    if (extra != 0 && take > 1 && (take + 1) * 2 <= size)
+                    {
+                        double step = (double)take / frames;
+                        for (int j = 0; j < frames; j++)
+                        {
+                            double pos = j * step;
+                            int k = (int)pos, a = (read + k * 2) & 32767, b = (a + 2) & 32767;
+                            float t = (float)(pos - k);
+                            dst[j * 2] += buf[a] + t * (buf[b] - buf[a]);
+                            dst[j * 2 + 1] += buf[a + 1] + t * (buf[b + 1] - buf[a + 1]);
+                        }
+                        size -= take * 2; read = (read + take * 2) & 32767;
+                        return;
+                    }
+                }
                 int n = Math.Min(dst.Length, size);
+                if (n < dst.Length) { primed = false; Starved++; } // ran dry: rebuild the reserve
                 int first = Math.Min(n, buf.Length - read);
                 for (int i = 0; i < first; i++) dst[i] += buf[read + i];
                 for (int i = first; i < n; i++) dst[i] += buf[i - first];

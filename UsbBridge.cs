@@ -26,6 +26,13 @@ sealed class UsbBridge : IDisposable
         };
         child.ErrorDataReceived += (_, e) => { if (e.Data != null) error = e.Data; };
         child.Start();
+        // Children do not inherit High priority; the USB transfer needs it too.
+        try
+        {
+            child.PriorityClass = ProcessPriorityClass.High;
+            PowerThrottling.Disable(child.Handle);
+        }
+        catch (InvalidOperationException) { } // already exited: reported below
         child.BeginErrorReadLine();
         child.BeginOutputReadLine();
         if (ready.Task.Wait(TimeSpan.FromSeconds(30)) && ready.Task.Result)

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using NAudio.CoreAudioApi;
 using static PaintKit;
@@ -403,6 +404,12 @@ partial class Desk : DarkForm
             else if (!args.Contains("--tray") && !args.Contains("--start")) Environment.ExitCode = 3;
             return;
         }
+        // Audio must win against ordinary CPU load, otherwise buffers underrun (crackles).
+        using (var self = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            self.PriorityClass = System.Diagnostics.ProcessPriorityClass.High;
+            PowerThrottling.Disable(self.Handle);
+        }
         using var bridge = new UsbBridge();
         try { bridge.Start(); }
         catch (Exception e)
@@ -415,5 +422,38 @@ partial class Desk : DarkForm
         if (args.Length > 0 && args[0] == "--test-cables") { Environment.ExitCode = CableTest.Run(); return; }
         using var desk = new Desk();
         desk.RunDesk(args.Contains("--tray"), restore);
+    }
+}
+
+static class PowerThrottling
+{
+    const int ProcessPowerThrottling = 4;
+    const uint ExecutionSpeed = 0x1;
+    const uint IgnoreTimerResolution = 0x4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetProcessInformation(IntPtr hProcess, int processInformationClass, ref PROCESS_POWER_THROTTLING_STATE processInformation, int processInformationSize);
+
+    public static void Disable(IntPtr processHandle)
+    {
+        var state = new PROCESS_POWER_THROTTLING_STATE
+        {
+            Version = 1,
+            ControlMask = ExecutionSpeed | IgnoreTimerResolution,
+            StateMask = 0
+        };
+        if (!SetProcessInformation(processHandle, ProcessPowerThrottling, ref state, Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>()))
+        {
+            state.ControlMask = ExecutionSpeed;
+            SetProcessInformation(processHandle, ProcessPowerThrottling, ref state, Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+        }
     }
 }
