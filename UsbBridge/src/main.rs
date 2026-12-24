@@ -6,7 +6,7 @@ use std::{
 };
 use usbip_audio::{
     uac2::{Uac2Config, Uac2Device, Uac2Streams},
-    usbip_exe, MonotonicClock, Server,
+    usbip_exe, Clock, MonotonicClock, Server,
 };
 
 // Each stereo frame is stamped with its absolute position on the shared USB clock.
@@ -16,6 +16,27 @@ struct Cable(Mutex<Vec<(u64, [i32; 2])>>);
 impl Cable {
     fn new() -> Self {
         Self(Mutex::new(vec![(u64::MAX, [0; 2]); FRAMES]))
+    }
+}
+#[link(name = "avrt")]
+extern "system" {
+    fn AvSetMmThreadCharacteristicsW(task: *const u16, index: *mut u32) -> isize;
+}
+// The library owns the transfer threads; the clock is the one hook every pacing thread calls.
+struct AudioClock(MonotonicClock);
+impl Clock for AudioClock {
+    fn now_ns(&self) -> u64 {
+        boost();
+        self.0.now_ns()
+    }
+}
+fn boost() {
+    thread_local!(static BOOSTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if !BOOSTED.replace(true) {
+        let task: Vec<u16> = "Pro Audio\0".encode_utf16().collect();
+        let mut index = 0;
+        // Windows releases the registration when the thread ends.
+        unsafe { AvSetMmThreadCharacteristicsW(task.as_ptr(), &mut index) };
     }
 }
 impl Uac2Streams for Cable {
@@ -59,7 +80,7 @@ impl Drop for Ports {
     }
 }
 fn main() -> Result<(), String> {
-    let server = Server::start(0, Arc::new(MonotonicClock::new())).map_err(|e| e.to_string())?;
+    let server = Server::start(0, Arc::new(AudioClock(MonotonicClock::new()))).map_err(|e| e.to_string())?;
     let mut ports = Ports(usbip_exe::find().ok_or("USBIP-Win2 ausente")?, vec![]);
     for (index, key) in ["Main", "Aux", "B1", "B2"].iter().enumerate() {
         let cfg = Uac2Config {
