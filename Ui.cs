@@ -36,8 +36,8 @@ class Rail : Control
         MouseWheel += (_, e) => Set(Value + Math.Sign(e.Delta));
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Add) Set(Value + 1); if (e.KeyCode == Keys.Subtract) Set(Value - 1); };
     }
-    void MoveTo(int x) => Set(MathF.Round(((x - 6f) / (Width - 12) * 72 - 60) * 2) / 2);
-    void Set(float v) { Value = Math.Clamp(v, -60, 12); Changed?.Invoke(Value); Invalidate(); }
+    void MoveTo(int x) => Set(MathF.Round(((x - 6f) / (Width - 12) * 72 - 60) * 10) / 10);
+    void Set(float v) { Value = Math.Clamp(v, -60, 12); Changed?.Invoke(Value); Invalidate(); Update(); } // paint now: mouse moves outrun WM_PAINT
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;

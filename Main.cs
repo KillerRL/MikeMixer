@@ -56,10 +56,11 @@ partial class Desk : DarkForm
                 if (v < .0001f) v = 0;
                 if (v != r.Level) { r.Level = v; r.Invalidate(); }
             }
+            if (++volumeTicks % 5 == 0) RefreshVolumes();
             ShowStatus();
         };
         FormClosing += (_, e) => { if (e.Cancel) return; live = false; refresh.Stop(); Stop(); Save(config); };
-        FormClosed += (_, _) => { refresh.Dispose(); pulse.Dispose(); tips.Dispose(); };
+        FormClosed += (_, _) => { refresh.Dispose(); pulse.Dispose(); tips.Dispose(); for (int i = 0; i < volumeDevices.Length; i++) CloseVolume(i); };
     }
     protected override void WndProc(ref Message message)
     {
@@ -267,36 +268,48 @@ partial class Desk : DarkForm
         state = L(this, "●  MIXAGEM ATIVA", 994, 18, 146, 34, mint, 10, true);
         state.TextAlign = ContentAlignment.MiddleRight;
         tips.SetToolTip(state, "A mixagem liga ao abrir a mesa. Troque as fontes diretamente ou use F5 para procurar dispositivos.");
-        L(this, "ENTRADAS     /     Selecione uma fonte e acenda os destinos abaixo", 20, 71, 800, 29, dim, 10, true);
+        L(this, "ENTRADAS     /     Selecione uma fonte e acenda os destinos abaixo", 20, 71, 560, 29, dim, 10, true);
+        masterButton = B(this, "Volume do Windows", 730, 71, 140, () =>
+        {
+            scene.WindowsMaster = !scene.WindowsMaster;
+            RefreshVolumes();
+            if (live) Save(config);
+        });
+        tips.SetToolTip(masterButton, "Verde: o volume e as teclas do Windows controlam tudo o que sai em A1, A2 e A3, sem mexer no volume dos dispositivos. Laranja: a saída padrão do Windows não é um cabo MikeMixer.");
+        VolumeControl(this, Master, "saída padrão", 878, 72, 206, 52);
         for (int j = 0; j < 5; j++)
         {
             int i = j; var c = scene.Channels[i];
-            var p = Put(this, new Panel { BackColor = panel }, 20 + i * 226, 110, 216, 262);
+            var p = Put(this, new Panel { BackColor = panel }, 20 + i * 226, 110, 216, 298);
             L(p, $"0{i + 1}", 10, 8, 32, 29, mint, 13, true);
             var title = Put(p, new TextBox { Text = c.Name == "" ? "Fonte " + (i + 1) : c.Name, PlaceholderText = "Fonte " + (i + 1), BackColor = panel, ForeColor = ink, BorderStyle = BorderStyle.None, Font = F(11, true) }, 48, 13, 155, 25);
             title.TextChanged += (_, _) => c.Name = title.Text;
             Select(p, i, 10, 48, 196);
             Slider(p, i, 10, 86, 130);
-            Toggle(p, "Mudo", 10, 139, 62, () => c.Mute, v => c.Mute = v, red);
-            Toggle(p, "Solo", 77, 139, 59, () => c.Solo, v => c.Solo = v, blue);
-            Toggle(p, "Mono", 141, 139, 65, () => c.Mono, v => c.Mono = v);
-            B(p, "EQ   /   Dinâmica", 10, 177, 196, () => effects.Open(this, c, "Entrada " + (i + 1), input: true));
+            VolumeControl(p, i, "entrada " + (i + 1), 78, 130, 78, 46, L(p, "Dispositivo", 12, 130, 66, 28, dim, 8));
+            Toggle(p, "Mudo", 10, 175, 62, () => c.Mute, v => c.Mute = v, red);
+            Toggle(p, "Solo", 77, 175, 59, () => c.Solo, v => c.Solo = v, blue);
+            Toggle(p, "Mono", 141, 175, 65, () => c.Mono, v => c.Mono = v);
+            B(p, "EQ   /   Dinâmica", 10, 213, 196, () => effects.Open(this, c, "Entrada " + (i + 1), input: true));
             for (int k = 0; k < 5; k++)
             {
                 int mask = 1 << k;
-                Toggle(p, Names[k], 10 + k * 40, 219, 36, () => (c.Routes & mask) != 0, v => c.Routes = v ? c.Routes | mask : c.Routes & ~mask, k < 3 ? mint : blue);
+                Toggle(p, Names[k], 10 + k * 40, 255, 36, () => (c.Routes & mask) != 0, v => c.Routes = v ? c.Routes | mask : c.Routes & ~mask, k < 3 ? mint : blue);
             }
         }
-        L(this, "SAÍDAS     /     Dispositivos ou gravação WAV", 20, 385, 560, 34, dim, 10, true);
-        L(this, "Buffer solicitado", 883, 386, 120, 29, dim);
-        var ms = Combo(this, 1008, 389, 132); ms.Items.AddRange(["10 ms", "20 ms", "40 ms", "80 ms"]); ms.SelectedIndex = Array.IndexOf(new[] { 10, 20, 40, 80 }, scene.Ms);
+        L(this, "SAÍDAS     /     Dispositivos ou gravação WAV", 20, 421, 320, 34, dim, 10, true);
+        L(this, "GANHO", 348, 428, 100, 22, dim, 8, true);
+        L(this, "VOLUME DO DISPOSITIVO", 566, 428, 170, 22, dim, 8, true);
+        L(this, "Buffer solicitado", 883, 422, 120, 29, dim);
+        var ms = Combo(this, 1008, 425, 132); ms.Items.AddRange(["10 ms", "20 ms", "40 ms", "80 ms"]); ms.SelectedIndex = Array.IndexOf(new[] { 10, 20, 40, 80 }, scene.Ms);
         ms.SelectedIndexChanged += (_, _) => { scene.Ms = 10 << ms.SelectedIndex; Apply(); };
         for (int k = 0; k < 5; k++)
         {
             int i = k + 5; var c = scene.Channels[i];
-            var p = Put(this, new Panel { BackColor = panel }, 20, 430 + k * 52, 1120, 48);
+            var p = Put(this, new Panel { BackColor = panel }, 20, 466 + k * 52, 1120, 48);
             L(p, Names[k], 12, 5, 42, 38, k < 3 ? mint : blue, 13, true);
-            Select(p, i, 63, 12, 356); Slider(p, i, 436, 4, k < 3 ? 225 : 294);
+            Select(p, i, 63, 12, 250); Slider(p, i, 322, 4, k < 3 ? 135 : 335);
+            if (k < 3) VolumeControl(p, i, Names[k], 540, 10, 140, 50);
             if (k < 3)
             {
                 var fast = fastButtons[k] = B(p, "3 ms", 739, 9, 72, () =>
@@ -312,10 +325,11 @@ partial class Desk : DarkForm
             Toggle(p, "Mono", 902, 9, 75, () => c.Mono, v => c.Mono = v);
             B(p, "EQ   /   Dinâmica", 984, 9, 125, () => effects.Open(this, c, Names[i - 5]));
         }
-        status = L(this, "Preparando áudio…", 20, 696, 980, 26, mint, 9, true);
-        record = B(this, "Gravar WAV", 1008, 691, 132, ToggleRecording);
+        status = L(this, "Preparando áudio…", 20, 732, 980, 26, mint, 9, true);
+        record = B(this, "Gravar WAV", 1008, 727, 132, ToggleRecording);
         record.Visible = false;
-        L(this, "Troque as fontes diretamente. F5 procura dispositivos e tenta reconectar canais indisponíveis. Use fones ao monitorar microfones.", 20, 724, 1120, 26, dim);
+        L(this, "Troque as fontes diretamente. F5 procura dispositivos e tenta reconectar canais indisponíveis. Use fones ao monitorar microfones.", 20, 760, 1120, 26, dim);
+        RefreshVolumes();
         CaptureDeskLayout();
         ResumeLayout();
     }

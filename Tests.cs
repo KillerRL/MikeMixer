@@ -202,6 +202,16 @@ static class Tests
             foreach (var text in new[] { "one", "two", "three" }) Mixer.AppendLog(logPath, text, 3);
             Check(File.ReadAllText(logPath) == "three" && File.ReadAllText(logPath + ".old") == "two", "Log rotates and keeps one old file");
             Directory.Delete(logDir, true);
+            var routed = new Scene(); routed.Channels[1].Device = "usb:Main"; routed.Channels[2].Device = "usb:Aux";
+            using (var m = new Mixer(routed))
+            {
+                Check(m.MasterGain(2) == 1, "Master off keeps level");
+                m.SetMaster("usb:Main", .25f);
+                Check(m.MasterGain(1) == 1 && m.MasterGain(2) == .25f, "Master skips the already attenuated cable");
+                float[] flat = Enumerable.Repeat(1f, 8).ToArray(), ramp = new float[8];
+                Mixer.Ramp(flat, ramp, 1, 0);
+                Check(ramp.SequenceEqual(new float[] { .75f, .75f, .5f, .5f, .25f, .25f, 0, 0 }), "Master ramps per stereo frame");
+            }
             using (var m = new Mixer(new Scene()))
             {
                 var bus = new Mixer.Output(m, new Scene(), 1) { LowLatency = true };
@@ -344,7 +354,7 @@ static class Tests
                 var panels = desk.Controls.OfType<Panel>().ToArray();
                 var original = panels.Select(p => p.Bounds).ToArray();
                 var initial = desk.ClientSize;
-                foreach (var size in new[] { new Size(1044, 690), new Size(1540, 1094), initial })
+                foreach (var size in new[] { new Size(1044, 722), new Size(1540, 1094), initial })
                 {
                     desk.ClientSize = size;
                     Application.DoEvents();

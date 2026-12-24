@@ -55,6 +55,12 @@ O botão **3 ms** em A1, A2 ou A3 solicita WASAPI exclusivo a 48 kHz estéreo PC
 
 Durante o uso exclusivo, envie o áudio dos programas para Main ou Aux. Outros programas podem perder acesso direto aos fones. A abertura usa 170 ms de silêncio para estabilizar o dispositivo. Os 3 ms são o período de entrega ao driver. O transporte Bluetooth e o processamento do fone acrescentam atraso. O modo de jogo do fone é independente desse controle.
 
+## Volume do Windows e dos dispositivos
+
+Com **Volume do Windows** ligado (verde), o volume e as teclas do Windows controlam tudo o que sai em A1, A2 e A3, sem mexer no volume dos dispositivos. A saída padrão do Windows precisa ser um cabo MikeMixer, como o Main. Se não for, o botão fica laranja e nada muda. O MikeMixer mantém em 100% os outros cabos usados como entrada. B1, B2 e as gravações WAV não recebem essa redução nas outras fontes. A escolha é salva na cena.
+
+As barras azuis em A1, A2 e A3 mostram e ajustam o volume do próprio dispositivo. Cada fone mantém o seu. Microfones também têm a barra. Clique na porcentagem para silenciar ou reativar. Com **Volume do Windows** desligado, cada cabo de entrada volta a mostrar o próprio volume.
+
 ## Latência dos cabos virtuais
 
 A mesa tenta abrir apenas a reprodução dos cabos B1 e B2 em WASAPI exclusivo, com eventos a cada 3 ms (144 quadros). A captura continua compartilhada para os aplicativos de voz. Se outra aplicação já usa a reprodução ou o Windows impede o acesso exclusivo, a mesa tenta o modo compartilhado. O rodapé soma as saídas físicas e virtuais que usam 3 ms. O seletor de buffer vale para as rotas compartilhadas. Os 3 ms indicam o período solicitado ao dispositivo e não a latência total.

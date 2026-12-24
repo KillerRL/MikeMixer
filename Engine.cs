@@ -127,13 +127,77 @@ sealed class Mixer(Scene scene) : IDisposable
             Stop.Dispose();
         }
     }
+    // Each cable is captured after its own Windows volume. The default one is therefore already
+    // attenuated; the others get the same gain here so the Windows slider moves the whole mix.
+    sealed record MasterVolume(string Key, float Gain);
+    volatile MasterVolume? master;
+    System.Threading.Timer? masterTimer;
+    int readingMaster, masterReads;
+    string? masterKey;
+    float masterLevel;
+    readonly float[] masterApplied = [1, 1, 1, 1, 1];
+    readonly float[][] masterBuffers = [[], [], [], [], []];
+    public bool MasterActive => master != null;
+    internal void SetMaster(string? key, float gain) => master = key == null ? null : new(key, gain);
+    void ReadMaster()
+    {
+        if (!scene.WindowsMaster) { SetMaster(null, 1); return; }
+        if (Interlocked.Exchange(ref readingMaster, 1) == 1) return;
+        try
+        {
+            using var en = new MMDeviceEnumerator();
+            using var device = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            // Compare ids: reading a device name takes about 60 ms, too slow for this loop.
+            string id = device.ID;
+            if (UsbRender?.FirstOrDefault(cable => cable.Value == id).Key is not string key) { SetMaster(null, 1); return; }
+            var volume = device.AudioEndpointVolume;
+            // The other cables sit at 100%. Carry the level over when one of them becomes the default.
+            if (masterKey != null && masterKey != key) volume.MasterVolumeLevelScalar = masterLevel;
+            masterKey = key;
+            masterLevel = volume.MasterVolumeLevelScalar;
+            SetMaster(key, volume.Mute || masterLevel == 0 ? 0 : Processor.Amp(volume.MasterVolumeLevel));
+            if (masterReads++ % 5 == 0) FillCables(en, key);
+        }
+        catch (COMException) { } // device changing: keep the last level until the next read
+        finally { Volatile.Write(ref readingMaster, 0); }
+    }
+    // A second Windows volume on a source cable would lower it out of sight: keep it at 100%.
+    void FillCables(MMDeviceEnumerator en, string key)
+    {
+        foreach (var source in scene.Channels.Take(5).Select(c => c.Device).Distinct())
+        {
+            if (source == key || UsbRender?.TryGetValue(source, out var id) != true) continue;
+            using var cable = en.GetDevice(id);
+            if (cable.State != DeviceState.Active) continue;
+            var volume = cable.AudioEndpointVolume;
+            if (volume.MasterVolumeLevelScalar < .995f) volume.MasterVolumeLevelScalar = 1;
+            if (volume.Mute) volume.Mute = false;
+        }
+    }
+    internal float MasterGain(int input) => master is { } m && scene.Channels[input].Device != m.Key ? m.Gain : 1;
+    // Ramp across the block so a volume step does not click.
+    internal static void Ramp(ReadOnlySpan<float> source, Span<float> target, float from, float to)
+    {
+        for (int i = 0; i < source.Length; i++) target[i] = source[i] * (from + (to - from) * (i / 2 * 2 + 2) / source.Length);
+    }
     public void Feed(int index, Span<float> data)
     {
         var channels = scene.Channels;
         Channel ch = channels[index];
         Dsp[index].Run(data, ch);
         if (!ch.Solo) for (int i = 0; i < 5; i++) if (channels[i].Solo && channels[i].Device != "") return;
-        for (int i = 0; i < 5; i++) if ((ch.Routes & (1 << i)) != 0) Volatile.Read(ref outputs[i])?.Send(index, data);
+        Span<float> monitored = data;
+        float from = masterApplied[index], to = MasterGain(index);
+        if (from != 1 || to != 1)
+        {
+            if (masterBuffers[index].Length < data.Length) masterBuffers[index] = new float[data.Length];
+            monitored = masterBuffers[index].AsSpan(0, data.Length);
+            Ramp(data, monitored, from, to);
+            masterApplied[index] = to;
+        }
+        // Only what is heard follows the master: B1, B2 and WAV keep their level.
+        for (int i = 0; i < 5; i++) if ((ch.Routes & (1 << i)) != 0)
+            Volatile.Read(ref outputs[i])?.Send(index, i < 3 && channels[i + 5].Device != "wav" ? monitored : data);
     }
     void Input(int i, StreamSlot slot)
     {
@@ -267,6 +331,7 @@ sealed class Mixer(Scene scene) : IDisposable
     public void Apply(string? directory, bool retry = false, bool strict = false)
     {
         diagnostic ??= new(_ => Log(), null, 1000, 1000);
+        masterTimer ??= new(_ => ReadMaster(), null, 0, 100);
         var channels = scene.Channels;
         foreach (var dest in channels.Skip(5))
             if (dest.Device != "" && channels.Take(5).Any(c => c.Device == dest.Device))
@@ -302,6 +367,7 @@ sealed class Mixer(Scene scene) : IDisposable
     public void Dispose()
     {
         diagnostic?.Dispose();
+        masterTimer?.Dispose();
         for (int i = 0; i < 10; i++) CloseSlot(i);
         devices.Dispose();
     }

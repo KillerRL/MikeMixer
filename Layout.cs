@@ -21,7 +21,7 @@ class DarkForm : Form
 
 partial class Desk
 {
-    static readonly Size designSize = new(1160, 766), compactSize = new(1044, 690);
+    static readonly Size designSize = new(1160, 802), compactSize = new(1044, 722);
     readonly List<(Control control, Rectangle bounds, Font font)> layout = [];
     readonly Dictionary<(float, FontStyle, int), Font> scaledFonts = [];
 
@@ -67,7 +67,7 @@ partial class Desk
             foreach (var (c, b, font) in layout)
             {
                 if (c.IsDisposed) continue;
-                if (c is not (Panel or Rail))
+                if (c is not (Panel or Rail or VolumeBar))
                 {
                     var key = (font.Size, font.Style, step);
                     if (step == 20) c.Font = font;

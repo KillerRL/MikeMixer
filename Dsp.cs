@@ -36,6 +36,8 @@ public class Channel
 public class Scene
 {
     public int Ms { get; set; } = 20;
+    // The volume of the default Windows output (a MikeMixer cable) also controls A1 to A3.
+    public bool WindowsMaster { get; set; }
     public Channel[] Channels { get; set; } = Enumerable.Range(0, 10).Select(i => new Channel()).ToArray();
 }
 class Processor
