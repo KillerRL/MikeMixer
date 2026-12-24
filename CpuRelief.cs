@@ -2,11 +2,13 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 // The USB/IP driver receives the cables' audio on a normal-priority thread that Windows does not let us raise.
-// While the CPU is full, heavy background programs go one priority level down so that thread keeps its pace.
+// While the CPU is busy, heavy background programs go one priority level down so that thread keeps its pace.
+// Bursts that fill every core for some 50 ms already break the audio, with the average at only 55%: act early.
 // shortcut: a child started by a lowered program inherits the level and keeps it; track children if that matters.
 sealed class CpuRelief : IDisposable
 {
     const int Interval = 250, CalmTicks = 20;
+    const double Busy = .35, Calm = .25;
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
@@ -50,9 +52,9 @@ sealed class CpuRelief : IDisposable
         string front = Foreground();
         foreach (var (id, p) in lowered.ToArray())
             if (Ended(p) || p.ProcessName == front) Restore(id);
-        calm = busy < .5 ? calm + 1 : 0;
+        calm = busy < Calm ? calm + 1 : 0;
         if (calm >= CalmTicks) RestoreAll();
-        if (busy < .7) { seen.Clear(); return; }
+        if (busy < Busy) return; // keeps the last look, so a pause between bursts does not restart the count
 
         long now = Stopwatch.GetTimestamp();
         double elapsed = Stopwatch.GetElapsedTime(lastScan, now).TotalMilliseconds;
