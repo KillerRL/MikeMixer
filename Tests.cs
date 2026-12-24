@@ -179,12 +179,29 @@ static class Tests
             using (var m = new Mixer(sc))
             {
                 var a = new Mixer.Output(m, sc, 0); var b = new Mixer.Output(m, sc, 1);
-                var x = Tone(250, 480); var y = Tone(1000, 480);
-                a.Send(0, x); b.Send(1, y);
-                a.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(x), "A1 isolation");
-                b.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(y), "A2 isolation");
-                a.Send(0, x); a.Send(1, y); a.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(x.Zip(y, (l, r) => l + r)), "Sum");
+                var x = Tone(250, 1440); var y = Tone(1000, 1440); // packet + 20 ms reserve
+                a.Send(0, x.AsSpan(0, 960)); a.Read(samples, 0, 960); Check(samples.Take(960).All(v => v == 0), "Shared reserve holds");
+                a.Send(0, x.AsSpan(960)); b.Send(1, y);
+                a.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(x.Take(960)), "A1 isolation");
+                b.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(y.Take(960)), "A2 isolation");
+                var sum = new Mixer.Output(m, sc, 0);
+                sum.Send(0, x); sum.Send(1, y); sum.Read(samples, 0, 960); Check(samples.Take(960).SequenceEqual(x.Zip(y, (l, r) => l + r).Take(960)), "Sum");
+                // Sources up to 0.4% faster or slower than the device for 30 s: absorbed without cutting audio.
+                var drift = new Mixer.Output(m, sc, 0); var fed = new float[964];
+                for (int j = 0; j < 3000; j++) { drift.Send(0, fed.AsSpan(0, j < 3 ? 964 : j % 5 == 0 ? 964 : 960)); drift.Read(samples, 0, 960); }
+                Check(drift.Dropped == 0, "Clock drift absorbed " + drift.Dropped);
+                foreach (int ms in new[] { 10, 20 })
+                    foreach (int size in new[] { 964, 956 })
+                    {
+                        var skewed = new Mixer.Output(m, new Scene { Ms = ms }, 0);
+                        for (int j = 0; j < 3000; j++) { skewed.Send(0, fed.AsSpan(0, size)); skewed.Read(samples, 0, 960); }
+                        Check(skewed.Dropped == 0 && skewed.Starved == 0, $"Skewed source absorbed {ms} ms {size}: {skewed.Dropped}/{skewed.Starved}");
+                    }
             }
+            string logDir = Directory.CreateTempSubdirectory("MikeTest").FullName, logPath = Path.Combine(logDir, "audio.log");
+            foreach (var text in new[] { "one", "two", "three" }) Mixer.AppendLog(logPath, text, 3);
+            Check(File.ReadAllText(logPath) == "three" && File.ReadAllText(logPath + ".old") == "two", "Log rotates and keeps one old file");
+            Directory.Delete(logDir, true);
             using (var m = new Mixer(new Scene()))
             {
                 var bus = new Mixer.Output(m, new Scene(), 1) { LowLatency = true };

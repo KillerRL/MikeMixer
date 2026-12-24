@@ -43,11 +43,17 @@ sealed class Mixer(Scene scene) : IDisposable
             $" | bus{i}: drop={o.Dropped} read={o.Taken / 2 / seconds:F0}/s in={o.Rates(seconds)}"));
         try
         {
-            File.AppendAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MikeMixer", "audio.log"),
+            AppendLog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MikeMixer", "audio.log"),
                 $"{DateTime.Now:HH:mm:ss} {line}{Environment.NewLine}");
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+    }
+    // Keeps the current log plus one previous file.
+    internal static void AppendLog(string path, string text, long max = 5 << 20)
+    {
+        if (new FileInfo(path) is { Exists: true } log && log.Length >= max) File.Move(path, path + ".old", true);
+        File.AppendAllText(path, text);
     }
     readonly StreamSlot?[] slots = new StreamSlot?[10];
     public IReadOnlyDictionary<string,string>? UsbRender { get; set; }
@@ -401,10 +407,10 @@ sealed class Mixer(Scene scene) : IDisposable
                 if (!fast)
                 {
                     // Source and device clocks differ, so the queue slowly fills or drains. Play up to
-                    // 0.2% faster or slower (10 ms deadband) instead of cutting a chunk, which crackles.
-                    level += (size - dst.Length - 1920 - level) * .005;
+                    // 0.5% faster or slower (10 ms deadband) instead of cutting a chunk, which crackles.
+                    level += (size - dst.Length - 1920 - level) * .01;
                     double error = Math.Sign(level) * Math.Max(0, Math.Abs(level) - 960);
-                    carry += dst.Length / 2 * Math.Clamp(error / 480000, -.002, .002);
+                    carry += dst.Length / 2 * Math.Clamp(error / 160000, -.005, .005);
                     int extra = (int)carry, frames = dst.Length / 2, take = frames + extra;
                     carry -= extra;
                     if (extra != 0 && take > 1 && (take + 1) * 2 <= size)
