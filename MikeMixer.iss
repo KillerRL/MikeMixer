@@ -2,7 +2,7 @@
 AppId=MikeMixer.Experimental
 AppName=MikeMixer Experimental
 AppVersion={#AppVersion}
-VersionInfoVersion=0.1.0.3
+VersionInfoVersion=0.1.0.4
 SetupIconFile=MikeMixer.ico
 DefaultDirName={localappdata}\Programs\MikeMixer Experimental
 PrivilegesRequired=lowest
