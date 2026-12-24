@@ -215,6 +215,23 @@ static class Tests
                 other.Kill();
                 Check(down && back, "CPU relief gives the priority back on exit");
             }
+            using (var parent = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", "/c \"set /p x= & ping -n 30 127.0.0.1\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!)
+            {
+                bool born = false, back = false;
+                parent.PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal;
+                var before = System.Diagnostics.Process.GetProcessesByName("ping").Select(p => p.Id).ToHashSet();
+                System.Diagnostics.Process? child = null;
+                using (var relief = new CpuRelief())
+                {
+                    relief.Lower(System.Diagnostics.Process.GetProcessById(parent.Id));
+                    parent.StandardInput.WriteLine();
+                    for (int j = 0; j < 100 && child == null; j++) { Thread.Sleep(50); child = System.Diagnostics.Process.GetProcessesByName("ping").FirstOrDefault(p => !before.Contains(p.Id)); }
+                    if (child != null) born = child.PriorityClass == System.Diagnostics.ProcessPriorityClass.BelowNormal;
+                    relief.AdoptChildren();
+                }
+                if (child != null) { child.Refresh(); back = child.PriorityClass == System.Diagnostics.ProcessPriorityClass.Normal; child.Kill(); }
+                Check(born && back, $"CPU relief gives children the priority back {born}/{back}");
+            }
             string logDir = Directory.CreateTempSubdirectory("MikeTest").FullName, logPath = Path.Combine(logDir, "audio.log");
             foreach (var text in new[] { "one", "two", "three" }) Mixer.AppendLog(logPath, text, 3);
             Check(File.ReadAllText(logPath) == "three" && File.ReadAllText(logPath + ".old") == "two", "Log rotates and keeps one old file");

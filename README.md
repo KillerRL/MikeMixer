@@ -63,7 +63,7 @@ As barras azuis em A1, A2 e A3 mostram e ajustam o volume do próprio dispositiv
 
 ## CPU cheia
 
-Com a CPU acima de 35%, o MikeMixer baixa um nível a prioridade dos programas em segundo plano que usam meio núcleo ou mais, para os cabos USB não perderem o ritmo. O programa em uso na tela não é alterado. A prioridade volta ao normal após cinco segundos com a CPU abaixo de 25%, quando o programa vai para a frente ou ao fechar o MikeMixer. Programas executados como administrador não podem ser ajustados.
+Com a CPU acima de 35%, o MikeMixer baixa um nível a prioridade dos programas em segundo plano que usam meio núcleo ou mais, para os cabos USB não perderem o ritmo. O programa em uso na tela, o OBS, o Windows Explorer e os programas que estão tocando som não são alterados. A prioridade volta ao normal quando o programa fica leve por cinco segundos ou vai para a frente, ou ao fechar o MikeMixer. Programas executados como administrador não podem ser ajustados.
 
 ## Latência dos cabos virtuais
 
