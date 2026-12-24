@@ -434,6 +434,8 @@ partial class Desk : DarkForm
         }
         if (args.Contains("--bench")) { Environment.ExitCode = LatencyTest.Run(); return; }
         if (args.Length > 0 && args[0] == "--test-cables") { Environment.ExitCode = CableTest.Run(); return; }
+        using var relief = new CpuRelief();
+        relief.Start();
         using var desk = new Desk();
         desk.RunDesk(args.Contains("--tray"), restore);
     }

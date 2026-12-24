@@ -198,6 +198,23 @@ static class Tests
                         Check(skewed.Dropped == 0 && skewed.Starved == 0, $"Skewed source absorbed {ms} ms {size}: {skewed.Dropped}/{skewed.Starved}");
                     }
             }
+            Check(CpuRelief.Heavy(TimeSpan.FromMilliseconds(130), 250) && !CpuRelief.Heavy(TimeSpan.FromMilliseconds(60), 250), "CPU relief picks half a core or more");
+            using (var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!)
+            {
+                int id = other.Id;
+                using var view = System.Diagnostics.Process.GetProcessById(id);
+                view.PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal;
+                bool down;
+                using (var relief = new CpuRelief())
+                {
+                    relief.Lower(System.Diagnostics.Process.GetProcessById(id));
+                    view.Refresh(); down = view.PriorityClass == System.Diagnostics.ProcessPriorityClass.BelowNormal;
+                }
+                view.Refresh();
+                bool back = view.PriorityClass == System.Diagnostics.ProcessPriorityClass.Normal;
+                other.Kill();
+                Check(down && back, "CPU relief gives the priority back on exit");
+            }
             string logDir = Directory.CreateTempSubdirectory("MikeTest").FullName, logPath = Path.Combine(logDir, "audio.log");
             foreach (var text in new[] { "one", "two", "three" }) Mixer.AppendLog(logPath, text, 3);
             Check(File.ReadAllText(logPath) == "three" && File.ReadAllText(logPath + ".old") == "two", "Log rotates and keeps one old file");

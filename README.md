@@ -61,6 +61,10 @@ Com **Volume do Windows** ligado (verde), o volume e as teclas do Windows contro
 
 As barras azuis em A1, A2 e A3 mostram e ajustam o volume do próprio dispositivo. Cada fone mantém o seu. Microfones também têm a barra. Clique na porcentagem para silenciar ou reativar. Com **Volume do Windows** desligado, cada cabo de entrada volta a mostrar o próprio volume.
 
+## CPU cheia
+
+Com a CPU acima de 70%, o MikeMixer baixa um nível a prioridade dos programas em segundo plano que usam meio núcleo ou mais, para os cabos USB não perderem o ritmo. O programa em uso na tela não é alterado. A prioridade volta ao normal após cinco segundos com a CPU abaixo de 50%, quando o programa vai para a frente ou ao fechar o MikeMixer. Programas executados como administrador não podem ser ajustados.
+
 ## Latência dos cabos virtuais
 
 A mesa tenta abrir apenas a reprodução dos cabos B1 e B2 em WASAPI exclusivo, com eventos a cada 3 ms (144 quadros). A captura continua compartilhada para os aplicativos de voz. Se outra aplicação já usa a reprodução ou o Windows impede o acesso exclusivo, a mesa tenta o modo compartilhado. O rodapé soma as saídas físicas e virtuais que usam 3 ms. O seletor de buffer vale para as rotas compartilhadas. Os 3 ms indicam o período solicitado ao dispositivo e não a latência total.
